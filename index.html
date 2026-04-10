@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZapChat</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0d0f;
+  --bg2: #16161a;
+  --bg3: #1e1e24;
+  --bg4: #26262e;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0f0f0;
+  --text2: #9090a0;
+  --text3: #5a5a70;
+  --accent: #6c63ff;
+  --accent2: #8b83ff;
+  --accent-glow: rgba(108,99,255,0.25);
+  --green: #2ecc71;
+  --red: #e74c3c;
+  --amber: #f39c12;
+  --sent: #6c63ff;
+  --recv: #1e1e24;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 50% -20%,rgba(108,99,255,0.12),transparent);pointer-events:none;z-index:0}
+
+/* ── SETUP SCREEN ── */
+#setup{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+#setup.hidden{display:none}
+.setup-card{background:var(--bg2);border:1px solid var(--border2);border-radius:24px;padding:40px 36px;width:100%;max-width:420px;text-align:center}
+.setup-logo{font-size:36px;margin-bottom:8px}
+.setup-card h1{font-size:26px;font-weight:600;color:var(--text);margin-bottom:6px;letter-spacing:-0.5px}
+.setup-card p{color:var(--text2);font-size:14px;margin-bottom:32px;line-height:1.6}
+.setup-tabs{display:flex;gap:4px;background:var(--bg3);border-radius:var(--radius-sm);padding:4px;margin-bottom:24px}
+.tab-btn{flex:1;padding:8px;border:none;background:transparent;color:var(--text2);border-radius:8px;cursor:pointer;font-family:var(--font);font-size:13px;font-weight:500;transition:all .2s}
+.tab-btn.active{background:var(--bg4);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,0.3)}
+.input-group{margin-bottom:14px;text-align:left}
+.input-group label{font-size:12px;color:var(--text3);font-weight:500;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+.setup-input{width:100%;padding:12px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:14px;outline:none;transition:border .2s}
+.setup-input:focus{border-color:var(--accent)}
+.setup-input::placeholder{color:var(--text3)}
+.setup-btn{width:100%;padding:13px;background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;margin-top:4px;letter-spacing:0.2px}
+.setup-btn:hover{background:var(--accent2);transform:translateY(-1px)}
+.setup-btn:active{transform:translateY(0)}
+.setup-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.setup-error{color:var(--red);font-size:13px;margin-top:10px;text-align:center;min-height:20px}
+.setup-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--text3);font-size:12px}
+.setup-divider::before,.setup-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── CONFIG SCREEN ── */
+#config-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px}
+#config-screen.hidden{display:none}
+.config-card{background:var(--bg2);border:1px solid var(--border2);border-radius:24px;padding:36px;width:100%;max-width:500px}
+.config-card h2{font-size:20px;font-weight:600;margin-bottom:6px;color:var(--text)}
+.config-card .sub{color:var(--text2);font-size:13px;margin-bottom:24px;line-height:1.6}
+.config-step{background:var(--bg3);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;border:1px solid var(--border)}
+.config-step-num{font-size:11px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px}
+.config-step p{font-size:13px;color:var(--text2);line-height:1.6}
+.config-step code{font-family:var(--mono);font-size:12px;color:var(--accent2);background:rgba(108,99,255,0.1);padding:1px 5px;border-radius:4px}
+.config-input-row{display:flex;gap:10px;margin-top:20px}
+.config-input-row input{flex:1;padding:11px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--mono);font-size:12px;outline:none;transition:border .2s}
+.config-input-row input:focus{border-color:var(--accent)}
+.config-input-row input::placeholder{color:var(--text3);font-family:var(--font)}
+.config-save-btn{padding:11px 20px;background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap}
+.config-save-btn:hover{background:var(--accent2)}
+.skip-btn{display:block;text-align:center;color:var(--text3);font-size:12px;margin-top:14px;cursor:pointer;text-decoration:underline}
+
+/* ── MAIN APP ── */
+#app{display:flex;width:100%;max-width:1100px;height:96vh;max-height:700px;background:var(--bg2);border:1px solid var(--border);border-radius:24px;overflow:hidden;position:relative;z-index:1}
+#app.hidden{display:none}
+
+/* SIDEBAR */
+.sidebar{width:280px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg2)}
+.sidebar-top{padding:18px 16px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.app-brand{flex:1;font-size:18px;font-weight:700;letter-spacing:-0.5px;color:var(--text)}
+.app-brand span{color:var(--accent)}
+.icon-btn{width:32px;height:32px;background:transparent;border:1px solid var(--border);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);transition:all .15s;flex-shrink:0}
+.icon-btn:hover{background:var(--bg3);border-color:var(--border2);color:var(--text)}
+.search-wrap{padding:10px 14px;border-bottom:1px solid var(--border)}
+.search-wrap input{width:100%;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;color:var(--text);font-family:var(--font);font-size:13px;outline:none;transition:border .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap input::placeholder{color:var(--text3)}
+.rooms-label{padding:10px 16px 6px;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px}
+.rooms-list{flex:1;overflow-y:auto;padding:0 8px 8px}
+.rooms-list::-webkit-scrollbar{width:3px}.rooms-list::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+.room-item{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:var(--radius-sm);cursor:pointer;transition:background .12s;margin-bottom:2px}
+.room-item:hover{background:var(--bg3)}
+.room-item.active{background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.2)}
+.room-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:var(--bg4)}
+.room-info{flex:1;min-width:0}
+.room-name{font-size:14px;font-weight:500;color:var(--text);margin-bottom:2px}
+.room-preview{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.room-time{font-size:11px;color:var(--text3)}
+.unread-badge{background:var(--accent);color:#fff;font-size:10px;border-radius:10px;padding:1px 7px;font-weight:600}
+.add-room-btn{margin:8px 14px 14px;padding:10px;background:rgba(108,99,255,0.1);border:1px dashed rgba(108,99,255,0.3);border-radius:var(--radius-sm);color:var(--accent);font-family:var(--font);font-size:13px;cursor:pointer;transition:all .2s;width:calc(100% - 28px)}
+.add-room-btn:hover{background:rgba(108,99,255,0.18)}
+.user-bar{padding:12px 14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--bg2)}
+.user-av{width:34px;height:34px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.user-name{flex:1;font-size:13px;font-weight:500;color:var(--text)}
+.online-dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+
+/* CHAT AREA */
+.chat-col{flex:1;display:flex;flex-direction:column;background:var(--bg);position:relative}
+.chat-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:rgba(13,13,15,0.8);backdrop-filter:blur(12px)}
+.chat-header-info{flex:1}
+.chat-header-info .room-title{font-size:15px;font-weight:600;color:var(--text);letter-spacing:-0.3px}
+.chat-header-info .room-sub{font-size:12px;color:var(--text2)}
+.hdr-btns{display:flex;gap:6px}
+.hdr-btn{width:36px;height:36px;background:transparent;border:1px solid var(--border);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);transition:all .15s}
+.hdr-btn:hover{background:var(--bg3);color:var(--text)}
+.hdr-btn.call-active{background:rgba(46,204,113,0.15);border-color:rgba(46,204,113,0.3);color:var(--green)}
+
+/* MESSAGES */
+.messages{flex:1;overflow-y:auto;padding:20px 20px 10px;display:flex;flex-direction:column;gap:6px}
+.messages::-webkit-scrollbar{width:4px}.messages::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px}
+.day-divider{text-align:center;font-size:11px;color:var(--text3);padding:8px 0;position:relative}
+.day-divider::before,.day-divider::after{content:'';position:absolute;top:50%;width:calc(50% - 60px);height:1px;background:var(--border)}
+.day-divider::before{left:0}.day-divider::after{right:0}
+.msg-group{display:flex;flex-direction:column;gap:2px}
+.msg-row{display:flex;gap:8px;max-width:70%;animation:msgIn .2s ease-out}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg-row.mine{align-self:flex-end;flex-direction:row-reverse}
+.msg-row.them{align-self:flex-start}
+.msg-av{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;align-self:flex-end;color:#fff}
+.msg-av.hidden-av{visibility:hidden}
+.bubble-wrap{display:flex;flex-direction:column;gap:1px}
+.bubble{padding:9px 13px;font-size:14px;line-height:1.55;word-break:break-word;position:relative}
+.bubble.mine{background:var(--sent);color:#fff;border-radius:16px 16px 4px 16px}
+.bubble.them{background:var(--recv);color:var(--text);border-radius:16px 16px 16px 4px;border:1px solid var(--border)}
+.bubble.mine.cont{border-radius:16px 4px 4px 16px}
+.bubble.them.cont{border-radius:4px 16px 16px 4px}
+.bubble img{max-width:200px;border-radius:10px;display:block;cursor:pointer;margin-top:2px}
+.bubble video{max-width:220px;border-radius:10px;display:block;margin-top:2px}
+.file-chip{display:flex;align-items:center;gap:8px;padding:4px 0}
+.file-chip-icon{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.file-chip-name{font-size:13px;word-break:break-all}
+.meta-row{display:flex;align-items:center;gap:5px}
+.msg-time{font-size:10px;color:var(--text3)}
+.msg-row.mine .msg-time{text-align:right}
+.msg-sender{font-size:11px;color:var(--accent2);font-weight:500;margin-bottom:3px}
+.status-icon{width:12px;height:12px;color:var(--accent2)}
+
+/* TYPING */
+.typing-row{display:flex;gap:8px;align-items:center;padding:4px 0}
+.typing-bubble{background:var(--recv);border:1px solid var(--border);border-radius:16px 16px 16px 4px;padding:10px 14px;display:flex;gap:4px;align-items:center}
+.typing-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:tdot 1.2s infinite}
+.typing-dot:nth-child(2){animation-delay:.2s}
+.typing-dot:nth-child(3){animation-delay:.4s}
+@keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+
+/* INPUT */
+.input-area{padding:12px 16px;border-top:1px solid var(--border);background:rgba(13,13,15,0.8);backdrop-filter:blur(12px)}
+.input-toolbar{display:flex;gap:4px;margin-bottom:10px}
+.tool-btn{width:32px;height:32px;background:transparent;border:1px solid var(--border);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);transition:all .15s}
+.tool-btn:hover{background:var(--bg3);color:var(--accent);border-color:var(--border2)}
+.input-row{display:flex;gap:8px;align-items:flex-end}
+.msg-input{flex:1;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;color:var(--text);font-family:var(--font);font-size:14px;outline:none;resize:none;max-height:100px;transition:border .2s;line-height:1.5}
+.msg-input:focus{border-color:var(--accent)}
+.msg-input::placeholder{color:var(--text3)}
+.send-btn{width:40px;height:40px;background:var(--accent);border:none;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.send-btn:hover{background:var(--accent2);transform:scale(1.05)}
+.send-btn:active{transform:scale(0.96)}
+.send-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+
+/* EMOJI */
+.emoji-picker{display:none;position:absolute;bottom:80px;left:16px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:12px;z-index:20;box-shadow:0 8px 32px rgba(0,0,0,0.4);width:272px}
+.emoji-picker.open{display:block;animation:fadeUp .15s ease-out}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.emoji-cats{display:flex;gap:2px;margin-bottom:8px}
+.emoji-cat{padding:4px 8px;border:none;background:transparent;color:var(--text2);border-radius:6px;cursor:pointer;font-size:14px;transition:background .1s}
+.emoji-cat:hover,.emoji-cat.active{background:var(--bg3);color:var(--text)}
+.emoji-grid{display:flex;flex-wrap:wrap;gap:2px;max-height:160px;overflow-y:auto}
+.e-btn{width:34px;height:34px;border:none;background:transparent;cursor:pointer;font-size:18px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:background .1s}
+.e-btn:hover{background:var(--bg3)}
+.hidden{display:none!important}
+
+/* CALL OVERLAY */
+.call-overlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(20px);z-index:50;align-items:center;justify-content:center;border-radius:0 24px 24px 0}
+.call-overlay.active{display:flex}
+.call-modal{text-align:center;padding:40px}
+.call-av-big{width:90px;height:90px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;margin:0 auto 16px;background:var(--accent);color:#fff;box-shadow:0 0 40px var(--accent-glow)}
+.call-name{font-size:22px;font-weight:700;color:var(--text);margin-bottom:6px;letter-spacing:-0.5px}
+.call-status{font-size:14px;color:var(--text2);margin-bottom:36px;font-family:var(--mono)}
+.call-ctrls{display:flex;gap:16px;justify-content:center}
+.ctrl-btn{width:56px;height:56px;border-radius:16px;border:1px solid var(--border2);background:var(--bg3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;color:var(--text2)}
+.ctrl-btn svg{width:22px;height:22px}
+.ctrl-btn:hover{background:var(--bg4)}
+.ctrl-btn.on{background:rgba(108,99,255,0.2);border-color:rgba(108,99,255,0.4);color:var(--accent)}
+.ctrl-end{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+.ctrl-end:hover{background:#c0392b!important}
+
+/* LIGHTBOX */
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:200;align-items:center;justify-content:center}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;border-radius:12px}
+.lb-close{position:fixed;top:20px;right:24px;font-size:26px;color:rgba(255,255,255,0.6);cursor:pointer;background:none;border:none;transition:color .15s}
+.lb-close:hover{color:#fff}
+
+/* CREATE ROOM MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:28px;width:100%;max-width:360px}
+.modal h3{font-size:18px;font-weight:600;margin-bottom:16px}
+.modal input{width:100%;padding:11px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:14px;outline:none;margin-bottom:10px;transition:border .2s}
+.modal input:focus{border-color:var(--accent)}
+.modal-emojis{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.em-pick{width:38px;height:38px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all .1s}
+.em-pick.sel{border-color:var(--accent);background:rgba(108,99,255,0.15)}
+.modal-btns{display:flex;gap:8px}
+.modal-cancel{flex:1;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);font-family:var(--font);cursor:pointer;transition:all .15s}
+.modal-cancel:hover{background:var(--bg4)}
+.modal-ok{flex:1;padding:10px;background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-weight:600;cursor:pointer;transition:all .15s}
+.modal-ok:hover{background:var(--accent2)}
+
+/* NO CHAT */
+.no-chat{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3)}
+.no-chat-icon{font-size:48px;opacity:0.4}
+.no-chat p{font-size:14px}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:12px 16px;font-size:13px;color:var(--text);z-index:300;animation:slideIn .2s ease-out;box-shadow:0 4px 20px rgba(0,0,0,0.3)}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+
+/* FIREBASE STATUS */
+.firebase-status{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:500}
+.firebase-status.demo{background:rgba(243,156,18,0.15);color:var(--amber)}
+.firebase-status.live{background:rgba(46,204,113,0.15);color:var(--green)}
+
+@media(max-width:680px){
+  #app{max-height:100vh;height:100vh;border-radius:0;border:none;max-width:100vw}
+  .sidebar{width:64px}
+  .room-info,.room-meta,.rooms-label,.search-wrap,.app-brand,.user-name{display:none}
+  .room-item{justify-content:center;padding:10px 0}
+  .room-icon{width:44px;height:44px}
+  .sidebar-top{justify-content:center}
+}
+</style>
+</head>
+<body>
+
+<!-- CONFIG SCREEN -->
+<div id="config-screen">
+  <div class="config-card">
+    <h2>⚡ Connect Firebase</h2>
+    <p class="sub">To enable real messaging between users, connect a free Firebase project. Or skip to use demo mode (messages won't persist across devices).</p>
+    <div class="config-step">
+      <div class="config-step-num">Step 1</div>
+      <p>Go to <strong>console.firebase.google.com</strong> → Create project → Add a web app</p>
+    </div>
+    <div class="config-step">
+      <div class="config-step-num">Step 2</div>
+      <p>In Firebase console → <code>Realtime Database</code> → Create database → Start in <code>test mode</code></p>
+    </div>
+    <div class="config-step">
+      <div class="config-step-num">Step 3</div>
+      <p>Go to Project Settings → Your apps → copy the <code>databaseURL</code> (ends in <code>.firebaseio.com</code>) and <code>apiKey</code></p>
+    </div>
+    <div class="config-input-row">
+      <input type="text" id="cfg-apikey" placeholder="apiKey (AIzaSy...)" />
+    </div>
+    <div class="config-input-row">
+      <input type="text" id="cfg-dburl" placeholder="databaseURL (https://....firebaseio.com)" />
+      <button class="config-save-btn" onclick="saveConfig()">Connect</button>
+    </div>
+    <span class="skip-btn" onclick="skipConfig()">Skip — use demo mode (single device only)</span>
+  </div>
+</div>
+
+<!-- AUTH SCREEN -->
+<div id="setup">
+  <div class="setup-card">
+    <div class="setup-logo">⚡</div>
+    <h1>ZapChat</h1>
+    <p>Real-time messaging. No installs needed.<br>Open on any device to start chatting.</p>
+    <div class="setup-tabs">
+      <button class="tab-btn active" onclick="switchTab('login')">Sign in</button>
+      <button class="tab-btn" onclick="switchTab('register')">Register</button>
+    </div>
+    <div id="login-form">
+      <div class="input-group"><label>Display name</label><input class="setup-input" id="login-name" placeholder="Your name" /></div>
+      <div class="input-group"><label>Password (optional)</label><input class="setup-input" type="password" id="login-pass" placeholder="Leave empty to skip" /></div>
+      <button class="setup-btn" onclick="doLogin()">Enter Chat</button>
+    </div>
+    <div id="register-form" class="hidden">
+      <div class="input-group"><label>Display name</label><input class="setup-input" id="reg-name" placeholder="Choose a name" /></div>
+      <div class="input-group"><label>Password</label><input class="setup-input" type="password" id="reg-pass" placeholder="Set a password" /></div>
+      <button class="setup-btn" onclick="doRegister()">Create Account</button>
+    </div>
+    <div class="setup-error" id="auth-error"></div>
+    <div style="margin-top:14px;font-size:12px;color:var(--text3)">
+      <span id="mode-badge" class="firebase-status demo">Demo mode</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <div class="sidebar">
+    <div class="sidebar-top">
+      <div class="app-brand">Zap<span>Chat</span></div>
+      <button class="icon-btn" title="New room" onclick="openCreateRoom()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+    <div class="search-wrap"><input type="text" placeholder="Search rooms..." oninput="filterRooms(this.value)" /></div>
+    <div class="rooms-label">Rooms</div>
+    <div class="rooms-list" id="rooms-list"></div>
+    <button class="add-room-btn" onclick="openCreateRoom()">+ Create room</button>
+    <div class="user-bar">
+      <div class="user-av" id="user-av-sidebar"></div>
+      <div class="user-name" id="user-name-sidebar"></div>
+      <div class="online-dot"></div>
+    </div>
+  </div>
+
+  <div class="chat-col" id="chat-col">
+    <div class="no-chat" id="no-chat">
+      <div class="no-chat-icon">💬</div>
+      <p>Select a room to start chatting</p>
+    </div>
+    <div class="hidden" id="chat-main" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="chat-header">
+        <div style="width:36px;height:36px;border-radius:10px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0" id="hdr-room-icon"></div>
+        <div class="chat-header-info">
+          <div class="room-title" id="hdr-room-name"></div>
+          <div class="room-sub" id="hdr-room-sub">Loading...</div>
+        </div>
+        <div class="hdr-btns">
+          <button class="hdr-btn" title="Audio call" onclick="startCall('audio')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.82a16 16 0 0 0 6 6l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </button>
+          <button class="hdr-btn" title="Video call" onclick="startCall('video')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          </button>
+          <button class="icon-btn" title="Logout" onclick="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="emoji-picker" id="emoji-picker"></div>
+      <div class="input-area">
+        <div class="input-toolbar">
+          <button class="tool-btn" title="Send image" onclick="document.getElementById('img-inp').click()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+          <button class="tool-btn" title="Send video" onclick="document.getElementById('vid-inp').click()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          </button>
+          <button class="tool-btn" title="Attach file" onclick="document.getElementById('file-inp').click()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button class="tool-btn" title="Emoji" onclick="toggleEmoji(event)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9" stroke-width="3" stroke-linecap="round"/><line x1="15" y1="9" x2="15.01" y2="9" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="input-row">
+          <textarea class="msg-input" id="msg-input" rows="1" placeholder="Message..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="send-btn" id="send-btn" onclick="sendMsg()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+      <input type="file" id="img-inp" accept="image/*" class="hidden" onchange="sendMedia(this,'image')">
+      <input type="file" id="vid-inp" accept="video/*" class="hidden" onchange="sendMedia(this,'video')">
+      <input type="file" id="file-inp" class="hidden" onchange="sendMedia(this,'file')">
+      <div class="call-overlay" id="call-overlay">
+        <div class="call-modal">
+          <div class="call-av-big" id="call-av-big"></div>
+          <div class="call-name" id="call-name"></div>
+          <div class="call-status" id="call-stat">Calling...</div>
+          <div class="call-ctrls">
+            <button class="ctrl-btn" id="btn-mute" onclick="toggleCtrl('mute',this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+            <button class="ctrl-btn" id="btn-spk" onclick="toggleCtrl('spk',this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-end" onclick="endCall()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.82a16 16 0 0 0 6 6l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" transform="rotate(135 12 12)"/></svg>
+            </button>
+            <button class="ctrl-btn" id="btn-cam" onclick="toggleCtrl('cam',this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE ROOM MODAL -->
+<div class="modal-bg" id="create-modal">
+  <div class="modal">
+    <h3>Create a room</h3>
+    <input type="text" id="room-name-inp" placeholder="Room name (e.g. General, Design, Random)" maxlength="30" />
+    <div class="modal-emojis" id="room-emoji-picker"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-ok" onclick="createRoom()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lb-close">✕</button>
+  <img id="lb-img" src="" alt="">
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, push, onValue, set, get, serverTimestamp, off }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+// ── STATE ──
+let db = null, firebaseMode = false;
+let currentUser = null, currentRoom = null;
+let msgListener = null, roomsListener = null;
+let callTimer = null, callSec = 0;
+let selectedEmoji = '💬';
+let allRooms = {};
+const EMOJIS = {
+  smileys:['😊','😂','🥰','😎','🤔','😅','😭','🤩','😏','🥳','😬','🤗','😴','🤑','😤'],
+  gestures:['👍','👋','🙌','👏','🤝','🙏','💪','✌️','🤞','👀','💅','🫶','🫠','🫡'],
+  objects:['❤️','🔥','⚡','✨','🎉','💯','🎵','🍕','🌟','💬','📸','🎮','🚀','💎']
+};
+const ROOM_EMOJIS = ['💬','🎮','🎵','🎨','💼','📚','🌍','🔥','⚡','🌙','🎉','🍕'];
+const COLORS = ['#6c63ff','#e74c3c','#2ecc71','#f39c12','#3498db','#e91e8c','#9b59b6','#1abc9c'];
+
+function getColor(name) {
+  let h = 0; for (let c of name) h = (h * 31 + c.charCodeAt(0)) & 0xffff;
+  return COLORS[h % COLORS.length];
+}
+function initials(name) { return name.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2)||'?'; }
+function nowStr() {
+  const d=new Date(); let h=d.getHours(), m=d.getMinutes(), ap=h>=12?'PM':'AM';
+  h=h%12||12; return h+':'+(m<10?'0':'')+m+' '+ap;
+}
+function toast(msg) {
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2800);
+}
+
+// ── FIREBASE CONFIG ──
+const savedCfg = localStorage.getItem('zc_firebase');
+if (savedCfg) {
+  try {
+    const cfg = JSON.parse(savedCfg);
+    const app = initializeApp(cfg);
+    db = getDatabase(app);
+    firebaseMode = true;
+    document.getElementById('config-screen').classList.add('hidden');
+  } catch(e) { document.getElementById('config-screen').classList.remove('hidden'); }
+} else {
+  document.getElementById('config-screen').classList.remove('hidden');
+}
+
+window.saveConfig = function() {
+  const apiKey = document.getElementById('cfg-apikey').value.trim();
+  const dbUrl = document.getElementById('cfg-dburl').value.trim();
+  if (!apiKey || !dbUrl) { toast('Please fill both fields'); return; }
+  const cfg = { apiKey, databaseURL: dbUrl, authDomain: '', projectId: '' };
+  try {
+    const app = initializeApp(cfg, 'main');
+    db = getDatabase(app);
+    firebaseMode = true;
+    localStorage.setItem('zc_firebase', JSON.stringify(cfg));
+    document.getElementById('config-screen').classList.add('hidden');
+    document.getElementById('mode-badge').textContent = 'Firebase live';
+    document.getElementById('mode-badge').className = 'firebase-status live';
+    toast('✅ Firebase connected!');
+  } catch(e) { toast('❌ Invalid config: ' + e.message); }
+};
+
+window.skipConfig = function() {
+  document.getElementById('config-screen').classList.add('hidden');
+};
+
+// ── AUTH ──
+window.switchTab = function(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (tab==='login'&&i===0)||(tab==='register'&&i===1)));
+  document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('register-form').classList.toggle('hidden', tab !== 'register');
+};
+
+window.doLogin = function() {
+  const name = document.getElementById('login-name').value.trim();
+  if (!name) { document.getElementById('auth-error').textContent = 'Please enter a name'; return; }
+  loginUser(name);
+};
+
+window.doRegister = function() {
+  const name = document.getElementById('reg-name').value.trim();
+  if (!name) { document.getElementById('auth-error').textContent = 'Please enter a name'; return; }
+  loginUser(name);
+};
+
+function loginUser(name) {
+  currentUser = { name, color: getColor(name), initials: initials(name), id: name.toLowerCase().replace(/\s+/g,'_')+'_'+Date.now() };
+  if (firebaseMode) {
+    set(ref(db, 'users/'+currentUser.id), { name, color: currentUser.color, online: true, lastSeen: serverTimestamp() });
+    document.getElementById('mode-badge').textContent = '🟢 Firebase live';
+    document.getElementById('mode-badge').className = 'firebase-status live';
+  }
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('user-av-sidebar').textContent = currentUser.initials;
+  document.getElementById('user-av-sidebar').style.background = currentUser.color;
+  document.getElementById('user-name-sidebar').textContent = currentUser.name;
+  initRooms();
+}
+
+window.logout = function() {
+  if (msgListener && currentRoom) off(ref(db,'messages/'+currentRoom));
+  if (roomsListener) off(ref(db,'rooms'));
+  currentUser = null; currentRoom = null;
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+};
+
+// ── ROOMS ──
+const defaultRooms = [
+  { id:'general', name:'General', emoji:'💬', created: Date.now() },
+  { id:'random', name:'Random', emoji:'🎲', created: Date.now() },
+  { id:'media', name:'Media', emoji:'📸', created: Date.now() }
+];
+
+function initRooms() {
+  if (firebaseMode) {
+    roomsListener = onValue(ref(db,'rooms'), snap => {
+      allRooms = {};
+      if (snap.exists()) {
+        snap.forEach(c => { allRooms[c.key] = {...c.val(), id: c.key}; });
+      }
+      // seed defaults if empty
+      if (Object.keys(allRooms).length === 0) {
+        defaultRooms.forEach(r => { set(ref(db,'rooms/'+r.id), {name:r.name,emoji:r.emoji,created:r.created}); allRooms[r.id]=r; });
+      }
+      renderRooms();
+    });
+  } else {
+    defaultRooms.forEach(r => allRooms[r.id] = r);
+    renderRooms();
+  }
+}
+
+function renderRooms(filter='') {
+  const list = document.getElementById('rooms-list');
+  list.innerHTML = '';
+  Object.values(allRooms).filter(r => !filter || r.name.toLowerCase().includes(filter.toLowerCase())).forEach(room => {
+    const el = document.createElement('div');
+    el.className = 'room-item' + (room.id === currentRoom ? ' active' : '');
+    el.onclick = () => switchRoom(room.id);
+    el.innerHTML = `<div class="room-icon" style="font-size:20px">${room.emoji||'💬'}</div>
+      <div class="room-info"><div class="room-name">${room.name}</div><div class="room-preview">Tap to open</div></div>`;
+    list.appendChild(el);
+  });
+}
+
+window.filterRooms = function(v) { renderRooms(v); };
+
+function switchRoom(roomId) {
+  if (msgListener && currentRoom && firebaseMode) off(ref(db,'messages/'+currentRoom));
+  currentRoom = roomId;
+  const room = allRooms[roomId];
+  document.getElementById('no-chat').classList.add('hidden');
+  const cm = document.getElementById('chat-main');
+  cm.classList.remove('hidden');
+  cm.style.display = 'flex';
+  document.getElementById('hdr-room-icon').textContent = room.emoji||'💬';
+  document.getElementById('hdr-room-name').textContent = '#'+room.name;
+  document.getElementById('hdr-room-sub').textContent = 'Real-time chat room';
+  renderRooms();
+  document.getElementById('messages').innerHTML = '';
+  if (firebaseMode) {
+    msgListener = onValue(ref(db,'messages/'+roomId), snap => {
+      renderFirebaseMessages(snap);
+    });
+  } else {
+    renderDemoMessages();
+  }
+}
+
+// ── MESSAGES ──
+function renderFirebaseMessages(snap) {
+  const box = document.getElementById('messages');
+  box.innerHTML = '';
+  if (!snap.exists()) { box.innerHTML = '<div class="day-divider">No messages yet — say hello!</div>'; return; }
+  const msgs = [];
+  snap.forEach(c => msgs.push({id:c.key,...c.val()}));
+  let lastDate = '';
+  msgs.forEach((m, i) => {
+    const d = new Date(m.ts||Date.now()).toLocaleDateString();
+    if (d !== lastDate) {
+      const div = document.createElement('div');
+      div.className = 'day-divider';
+      div.textContent = d === new Date().toLocaleDateString() ? 'Today' : d;
+      box.appendChild(div);
+      lastDate = d;
+    }
+    const mine = m.uid === currentUser.id;
+    const showAv = i === 0 || msgs[i-1].uid !== m.uid;
+    addMsgEl(box, m, mine, showAv);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderDemoMessages() {
+  const box = document.getElementById('messages');
+  box.innerHTML = '<div class="day-divider">Today</div>';
+  const demos = [
+    {text:'Welcome to ZapChat! 👋',uid:'demo',sender:'System',color:'#6c63ff',ts:Date.now()-60000},
+    {text:'Open this on another device or tab to chat with others in real-time!',uid:'demo',sender:'System',color:'#6c63ff',ts:Date.now()-30000}
+  ];
+  demos.forEach(m => addMsgEl(box, m, false, true));
+  box.scrollTop = box.scrollHeight;
+}
+
+function addMsgEl(box, m, mine, showAv) {
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + (mine ? 'mine' : 'them');
+  const av = document.createElement('div');
+  av.className = 'msg-av' + (showAv ? '' : ' hidden-av');
+  av.style.background = m.color || '#6c63ff';
+  av.textContent = initials(m.sender||'?');
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap';
+  if (!mine && showAv) {
+    const sn = document.createElement('div'); sn.className = 'msg-sender';
+    sn.textContent = m.sender||''; wrap.appendChild(sn);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (mine?'mine':'them');
+  if (m.type==='image') {
+    const img=document.createElement('img'); img.src=m.data; img.style.cssText='max-width:200px;border-radius:10px;display:block;cursor:pointer';
+    img.onclick=()=>openLightbox(m.data); bubble.appendChild(img);
+  } else if (m.type==='video') {
+    const vid=document.createElement('video'); vid.src=m.data; vid.controls=true; vid.style.cssText='max-width:220px;border-radius:10px;display:block'; bubble.appendChild(vid);
+  } else if (m.type==='file') {
+    bubble.innerHTML=`<div class="file-chip"><div class="file-chip-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><div class="file-chip-name">${m.name}</div></div>`;
+  } else { bubble.textContent = m.text||''; }
+  const meta = document.createElement('div'); meta.className='meta-row';
+  const ti = document.createElement('div'); ti.className='msg-time'; ti.textContent=m.timeStr||nowStr();
+  meta.appendChild(ti);
+  wrap.appendChild(bubble); wrap.appendChild(meta);
+  row.appendChild(av); row.appendChild(wrap);
+  box.appendChild(row);
+}
+
+// ── SEND ──
+window.sendMsg = async function() {
+  const inp = document.getElementById('msg-input');
+  const txt = inp.value.trim();
+  if (!txt || !currentRoom) return;
+  const msg = { text:txt, uid:currentUser.id, sender:currentUser.name, color:currentUser.color, timeStr:nowStr(), ts:Date.now() };
+  inp.value=''; inp.style.height='auto';
+  if (firebaseMode) { await push(ref(db,'messages/'+currentRoom), msg); }
+  else {
+    const box = document.getElementById('messages');
+    addMsgEl(box, msg, true, true);
+    box.scrollTop = box.scrollHeight;
+  }
+};
+
+window.sendMedia = function(inp, type) {
+  if (!inp.files[0] || !currentRoom) return;
+  const file = inp.files[0];
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const msg = { type, uid:currentUser.id, sender:currentUser.name, color:currentUser.color, timeStr:nowStr(), ts:Date.now() };
+    if (type==='file') { msg.name=file.name; msg.data=''; }
+    else { msg.data = e.target.result; }
+    if (firebaseMode) { await push(ref(db,'messages/'+currentRoom), msg); }
+    else {
+      const box = document.getElementById('messages');
+      addMsgEl(box, msg, true, true);
+      box.scrollTop = box.scrollHeight;
+    }
+  };
+  reader.readAsDataURL(file);
+  inp.value='';
+};
+
+// ── CREATE ROOM ──
+function buildRoomEmojiPicker() {
+  const el = document.getElementById('room-emoji-picker');
+  el.innerHTML = '';
+  ROOM_EMOJIS.forEach(em => {
+    const btn = document.createElement('div');
+    btn.className = 'em-pick' + (em===selectedEmoji?' sel':'');
+    btn.textContent = em;
+    btn.onclick = () => { selectedEmoji=em; buildRoomEmojiPicker(); };
+    el.appendChild(btn);
+  });
+}
+
+window.openCreateRoom = function() {
+  buildRoomEmojiPicker();
+  document.getElementById('create-modal').classList.add('open');
+  document.getElementById('room-name-inp').focus();
+};
+window.closeModal = function() { document.getElementById('create-modal').classList.remove('open'); };
+window.createRoom = async function() {
+  const name = document.getElementById('room-name-inp').value.trim();
+  if (!name) { toast('Please enter a room name'); return; }
+  const id = name.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'') + '-' + Date.now();
+  const room = { name, emoji:selectedEmoji, created:Date.now() };
+  if (firebaseMode) { await set(ref(db,'rooms/'+id), room); }
+  else { allRooms[id]={...room,id}; renderRooms(); }
+  closeModal();
+  document.getElementById('room-name-inp').value='';
+  switchRoom(id);
+};
+
+// ── EMOJI ──
+function buildEmojiPicker() {
+  const el = document.getElementById('emoji-picker');
+  const cats = Object.keys(EMOJIS);
+  let activeCat = cats[0];
+  function render() {
+    el.innerHTML = `<div class="emoji-cats">${cats.map(c=>`<button class="emoji-cat${c===activeCat?' active':''}" onclick="__setCat('${c}')">${EMOJIS[c][0]}</button>`).join('')}</div><div class="emoji-grid">${EMOJIS[activeCat].map(e=>`<button class="e-btn" onclick="__insertEmoji('${e}')">${e}</button>`).join('')}</div>`;
+  }
+  window.__setCat = c => { activeCat=c; render(); };
+  window.__insertEmoji = e => { document.getElementById('msg-input').value += e; };
+  render();
+}
+buildEmojiPicker();
+
+window.toggleEmoji = function(evt) {
+  evt.stopPropagation();
+  document.getElementById('emoji-picker').classList.toggle('open');
+};
+document.addEventListener('click', e => {
+  if (!e.target.closest('#emoji-picker') && !e.target.closest('.tool-btn')) {
+    document.getElementById('emoji-picker').classList.remove('open');
+  }
+});
+
+// ── CALL ──
+window.startCall = function(type) {
+  const room = allRooms[currentRoom];
+  document.getElementById('call-av-big').textContent = room?.emoji||'💬';
+  document.getElementById('call-name').textContent = '#'+(room?.name||'Room');
+  document.getElementById('call-stat').textContent = type==='video'?'📹 Video calling...':'📞 Calling...';
+  document.getElementById('call-overlay').classList.add('active');
+  callSec=0; clearInterval(callTimer);
+  setTimeout(()=>{
+    document.getElementById('call-stat').textContent='00:00';
+    callTimer=setInterval(()=>{ callSec++; const m=String(Math.floor(callSec/60)).padStart(2,'0'),s=String(callSec%60).padStart(2,'0'); document.getElementById('call-stat').textContent=m+':'+s; },1000);
+  },1800);
+};
+window.endCall = function() { clearInterval(callTimer); document.getElementById('call-overlay').classList.remove('active'); };
+window.toggleCtrl = function(key, btn) { btn.classList.toggle('on'); };
+
+// ── MISC ──
+window.handleKey = function(e) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();} };
+window.autoResize = function(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; };
+window.openLightbox = function(src) { document.getElementById('lb-img').src=src; document.getElementById('lightbox').classList.add('open'); };
+window.closeLightbox = function() { document.getElementById('lightbox').classList.remove('open'); };
+</script>
+</body>
+</html>
