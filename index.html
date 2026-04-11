@@ -999,7 +999,7 @@ async function pushMsg(msg){
 window.sendMedia=async function(inp){
   if(!inp.files[0]||!activeRoom||!me)return;
   const file=inp.files[0];
-  if(file.size>50 * 1024 * 1024){toast('⚠️ File too large. Max ~50MB');inp.value='';return}
+  if(file.size>900000){toast('⚠️ File too large. Max ~50MB');inp.value='';return}
   const isVideo=file.type.startsWith('video/');
   const reader=new FileReader();
   reader.onload=async e=>{
