@@ -141,7 +141,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 
 /* ── CHAT COLUMN ── */
 .chat-col{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg);position:relative}
-/* Chat wallpaper subtle pattern */
 .chat-col::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.015) 1px,transparent 1px);background-size:20px 20px;pointer-events:none}
 
 .empty-chat{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text3)}
@@ -214,7 +213,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 @keyframes td{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
 
 /* ── INPUT AREA ── */
-/* Reply bar */
 .reply-bar{display:none;padding:8px 12px;background:var(--bg3);border-top:1px solid var(--border);flex-shrink:0;align-items:center;gap:8px}
 .reply-bar.show{display:flex}
 .reply-bar-content{flex:1;border-left:3px solid var(--accent);padding-left:8px}
@@ -360,6 +358,9 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .wave-bar:nth-child(7){animation-delay:.15s;height:70%}
 @keyframes wave{from{height:20%}to{height:100%}}
 .voice-cancel{font-size:12px;color:var(--red);cursor:pointer;font-weight:600;white-space:nowrap}
+
+/* Quality badge */
+.quality-badge{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;z-index:700;font-family:var(--font);pointer-events:none}
 
 .hidden{display:none!important}
 @media(max-width:640px){
@@ -522,7 +523,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 
       <!-- Input area -->
       <div class="input-area" style="position:relative">
-        <!-- Voice record overlay -->
         <div class="voice-bar" id="voice-bar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
           <div class="voice-timer" id="voice-timer">0:00</div>
@@ -657,6 +657,10 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
       <span>Share</span>
     </button>
+    <button class="cc" id="cc-hd" onclick="toggleHD()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 8v8M17 8v8M7 12h10"/></svg>
+      <span id="hd-label">HD</span>
+    </button>
   </div>
 </div>
 
@@ -685,14 +689,64 @@ let activeRoom=null;
 let msgRef=null,roomsRef=null;
 let rooms={},localMsgs={};
 let selRoomEmoji='💬';
-let replyTo=null;         // {msgId, sender, text}
-let ctxMsg=null;          // message being right-clicked
+let replyTo=null;
+let ctxMsg=null;
 let callId=null,callRole=null,callType=null,callPeer=null;
 let pc=null,localStream=null,screenStream=null;
 let callTimer=null,callSec=0;
 let micOn=true,camOn=true,spkOn=true,screenOn=false;
 let voiceRecorder=null,voiceChunks=[],voiceTimer=null,voiceSec=0,isRecording=false;
 let starredMsgs=new Set();
+
+// ── VIDEO QUALITY STATE ──
+let hdMode=true;
+let qualityMonitor=null;
+let qualityBadgeTimer=null;
+
+// ── ICE / STUN — multiple servers for better connectivity ──
+const STUN={
+  iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'},
+    {urls:'stun:stun2.l.google.com:19302'},
+    {urls:'stun:stun3.l.google.com:19302'},
+    {urls:'stun:stun4.l.google.com:19302'},
+    // Free TURN servers — relay video when both sides are behind strict firewalls
+    {urls:'turn:a.relay.metered.ca:80',username:'free',credential:'free'},
+    {urls:'turn:a.relay.metered.ca:443',username:'free',credential:'free'},
+    {urls:'turn:a.relay.metered.ca:443?transport=tcp',username:'free',credential:'free'}
+  ],
+  iceCandidatePoolSize:10,
+  bundlePolicy:'max-bundle',
+  rtcpMuxPolicy:'require'
+};
+
+// ── HD video constraints (tries 720p @ 30fps first) ──
+const VIDEO_HD={
+  width:{ideal:1280,max:1920},
+  height:{ideal:720,max:1080},
+  frameRate:{ideal:30,max:60},
+  facingMode:'user',
+  aspectRatio:{ideal:1.7777}
+};
+
+// ── SD fallback (480p @ 24fps for slow connections) ──
+const VIDEO_SD={
+  width:{ideal:640,max:1280},
+  height:{ideal:480,max:720},
+  frameRate:{ideal:24,max:30},
+  facingMode:'user'
+};
+
+// ── High quality audio ──
+const AUDIO_HQ={
+  echoCancellation:true,
+  noiseSuppression:true,
+  autoGainControl:true,
+  sampleRate:48000,
+  sampleSize:16,
+  channelCount:1
+};
 
 const COLORS=['#25d366','#4a9eff','#a855f7','#ff6b6b','#ffa502','#ff4757','#2ed573','#1e90ff'];
 const ROOM_EMOJIS=['💬','👥','🎮','🎵','🎨','💼','📚','🌍','🔥','⚡','🌙','🎉','🏆','🍕','🤖'];
@@ -703,7 +757,6 @@ const EMOJIS={
   '🐶':['🐶','🐱','🦊','🐻','🐼','🐨','🦁','🐯','🦄','🐸','🦋','🌸','🌺','🌻','🍕','🍔','🍟','🎂','🍰','🧁'],
   '⚽':['⚽','🏀','🎮','🎵','🎸','🎹','🎬','📸','🚀','✈️','🌍','🌈','💎','👑','🏆','🎖️','🔮','⭐','🌟','💫']
 };
-const STUN={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
 const DEFAULT_ROOMS=[{id:'general',name:'General',emoji:'💬'},{id:'random',name:'Random',emoji:'🎲'},{id:'vibes',name:'Vibes',emoji:'🔥'}];
 
 function colorOf(s){let h=0;for(let c of s)h=(h*31+c.charCodeAt(0))&0xffff;return COLORS[h%COLORS.length]}
@@ -713,6 +766,14 @@ function dateLabel(t){const d=new Date(t),n=new Date();const diff=(n-d)/864e5;if
 function fmtSize(b){if(b<1024)return b+'B';if(b<1048576)return (b/1024).toFixed(1)+'KB';return (b/1048576).toFixed(1)+'MB'}
 function toast(msg,dur=3000){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),dur)}
 function scrollBot(){const b=document.getElementById('messages');if(b)b.scrollTop=b.scrollHeight}
+
+function showQualityBadge(msg){
+  clearTimeout(qualityBadgeTimer);
+  let el=document.getElementById('quality-badge');
+  if(!el){el=document.createElement('div');el.id='quality-badge';el.className='quality-badge';document.body.appendChild(el)}
+  el.textContent=msg;el.style.display='block';
+  qualityBadgeTimer=setTimeout(()=>{if(el)el.style.display='none'},3000);
+}
 
 // ════════════════════════════════════════
 //  FIREBASE CONFIG
@@ -901,7 +962,6 @@ function appendBubble(box,m,mid,mine){
   row.dataset.sender=m.sender||'';
   row.dataset.type=m.type||'text';
 
-  // Long press / right click for context menu
   let pressTimer;
   row.addEventListener('contextmenu',e=>{e.preventDefault();showCtxMenu(e,row,m,mid)});
   row.addEventListener('touchstart',e=>{pressTimer=setTimeout(()=>showCtxMenu(e.touches[0],row,m,mid),500)},{passive:true});
@@ -917,7 +977,6 @@ function appendBubble(box,m,mid,mine){
 
   if(!mine){const sn=document.createElement('div');sn.className='sender-tag';sn.textContent=m.sender||'';col.appendChild(sn)}
 
-  // Reply preview
   if(m.replyTo){
     const rp=document.createElement('div');rp.className='reply-preview';
     rp.innerHTML=`<div class="rp-sender">${m.replyTo.sender||''}</div><div class="rp-text">${m.replyTo.text||'📎 Media'}</div>`;
@@ -927,21 +986,19 @@ function appendBubble(box,m,mid,mine){
   const bub=document.createElement('div');
   bub.className='bubble '+(mine?'mine':'them');
 
-  // Content
   if(m.type==='image'){
     const img=document.createElement('img');img.src=m.data;img.onclick=()=>openLb(m.data,m.sender||'Photo');bub.appendChild(img);
   }else if(m.type==='video'){
     const vid=document.createElement('video');vid.src=m.data;vid.controls=true;bub.appendChild(vid);
   }else if(m.type==='audio'){
     const au=document.createElement('audio');au.src=m.data;au.controls=true;bub.appendChild(au);
-    const txt=document.createElement('div');txt.className='bubble-text';txt.style.fontSize='12px';txt.style.color='var(--text3)';txt.textContent='🎤 Voice message · '+( m.dur||'0:00');bub.appendChild(txt);
+    const txt=document.createElement('div');txt.className='bubble-text';txt.style.fontSize='12px';txt.style.color='var(--text3)';txt.textContent='🎤 Voice message · '+(m.dur||'0:00');bub.appendChild(txt);
   }else if(m.type==='file'){
     bub.innerHTML=`<div class="file-row"><div class="file-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4a9eff" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><div class="file-detail"><div class="fname">${m.name||'File'}</div><div class="fsize">${m.size||''}</div></div></div>`;
   }else{
     const txt=document.createElement('div');txt.className='bubble-text';txt.textContent=m.text||'';bub.appendChild(txt);
   }
 
-  // Footer: time + ticks
   const footer=document.createElement('div');footer.className='bubble-footer';
   const ti=document.createElement('div');ti.className='bubble-time';ti.textContent=m.timeStr||ts();
   footer.appendChild(ti);
@@ -949,7 +1006,6 @@ function appendBubble(box,m,mid,mine){
   bub.appendChild(footer);
   col.appendChild(bub);
 
-  // Reactions
   if(m.reactions&&Object.keys(m.reactions).length){
     const rw=document.createElement('div');rw.className='reactions';
     const counts={};
@@ -963,7 +1019,6 @@ function appendBubble(box,m,mid,mine){
     col.appendChild(rw);
   }
 
-  // Starred indicator
   if(starredMsgs.has(mid)){
     const star=document.createElement('div');star.style.cssText='font-size:10px;color:var(--amber);padding:0 2px';star.textContent='⭐';col.appendChild(star);
   }
@@ -1021,7 +1076,7 @@ window.sendFile=async function(inp){
 // ════════════════════════════════════════
 window.startVoice=async function(e){
   if(e)e.preventDefault();
-  if(document.getElementById('msg-input').value.trim())return; // if text exists, don't record
+  if(document.getElementById('msg-input').value.trim())return;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     voiceChunks=[];
@@ -1185,9 +1240,6 @@ window.showProfile=function(){
   document.getElementById('profile-modal').classList.add('open');
 };
 
-// ════════════════════════════════════════
-//  STATUS (stub)
-// ════════════════════════════════════════
 window.addStatus=function(){toast('📸 Status feature — take a photo or video to share as your status!')};
 
 // ════════════════════════════════════════
@@ -1216,38 +1268,94 @@ function buildCallLog(){
   });
 }
 
-// ════════════════════════════════════════
-//  CHAT HEADER MENU
-// ════════════════════════════════════════
 window.showChatMenu=function(e){
-  const menu=document.getElementById('ctx-menu');
-  ctxMsg=null;
-  document.getElementById('ctx-reactions').innerHTML='';
-  menu.querySelector('.ctx-reactions').style.display='none';
-  const items=['Mute notifications','Clear chat','Export chat','Report'];
-  // restore original menu for next msg click
-  setTimeout(()=>{menu.querySelector('.ctx-reactions').style.display=''},200);
   toast('Menu: Mute · Clear · Export · Report (full feature)');
 };
 window.showSearch=function(){toast('🔍 In-chat search — coming soon!')};
 window.showSettings=function(){toast('⚙️ Settings — theme, notifications, privacy (coming soon!)')};
 
 // ════════════════════════════════════════
-//  WEBRTC CALLS
+//  WEBRTC CALLS — IMPROVED QUALITY
 // ════════════════════════════════════════
+
+// Helper: get camera stream with HD → SD fallback
+async function getMediaStream(type){
+  if(type==='video'){
+    try{
+      // Try HD first (1280×720 @ 30fps)
+      const s=await navigator.mediaDevices.getUserMedia({video:VIDEO_HD,audio:AUDIO_HQ});
+      return s;
+    }catch(e){
+      // Fall back to SD if camera doesn't support HD
+      return navigator.mediaDevices.getUserMedia({video:VIDEO_SD,audio:AUDIO_HQ});
+    }
+  }
+  return navigator.mediaDevices.getUserMedia({audio:AUDIO_HQ,video:false});
+}
+
+// Helper: set max bitrate on senders after connection
+async function applyBitrate(){
+  if(!pc)return;
+  for(const sender of pc.getSenders()){
+    if(!sender.track)continue;
+    try{
+      const p=sender.getParameters();
+      if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+      if(sender.track.kind==='video'){
+        // HD = 2.5 Mbps, SD = 600 Kbps
+        p.encodings[0].maxBitrate=hdMode?2500000:600000;
+        p.encodings[0].maxFramerate=hdMode?30:24;
+      }
+      if(sender.track.kind==='audio'){
+        p.encodings[0].maxBitrate=128000; // 128 kbps audio
+      }
+      await sender.setParameters(p);
+    }catch(e){}
+  }
+}
+
+// Helper: start quality monitoring — auto-downgrades on bad network
+function startQualityMonitor(){
+  clearInterval(qualityMonitor);
+  qualityMonitor=setInterval(async()=>{
+    if(!pc)return;
+    try{
+      const stats=await pc.getStats();
+      let rtt=null,loss=null;
+      stats.forEach(s=>{
+        if(s.type==='remote-inbound-rtp'&&s.kind==='video'){rtt=s.roundTripTime;loss=s.fractionLost}
+      });
+      if(rtt!==null&&loss!==null){
+        if((loss>0.05||rtt>0.35)&&hdMode){
+          hdMode=false;applyBitrate();
+          document.getElementById('hd-label').textContent='SD';
+          document.getElementById('cc-hd').classList.add('toggled');
+          showQualityBadge('⚠️ Slow network — switched to SD');
+        }else if(loss<0.01&&rtt<0.1&&!hdMode){
+          hdMode=true;applyBitrate();
+          document.getElementById('hd-label').textContent='HD';
+          document.getElementById('cc-hd').classList.remove('toggled');
+          showQualityBadge('✅ Good network — switched to HD');
+        }
+      }
+    }catch(e){}
+  },4000);
+}
+
 window.initiateCall=async function(type){
   if(!fbMode){toast('⚠️ Calls require Firebase');return}
   if(!activeRoom){toast('Open a room first');return}
   if(pc){toast('Already in a call');return}
   callType=type;callRole='caller';callId=Date.now().toString();callPeer=rooms[activeRoom]?.name||'Room';
+  hdMode=true;
   try{
-    localStream=await navigator.mediaDevices.getUserMedia(type==='video'?{video:true,audio:true}:{audio:true,video:false});
+    localStream=await getMediaStream(type);
   }catch(e){toast('❌ Camera/mic permission denied');return}
   await db.ref('calls/'+activeRoom+'/'+callId).set({type,callerId:me.id,callerName:me.name,callerColor:me.color,status:'ringing',ts:Date.now()});
   showCallScreen(type,'Calling...');
   buildPC();
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
-  const offer=await pc.createOffer();
+  const offer=await pc.createOffer({offerToReceiveAudio:true,offerToReceiveVideo:type==='video'});
   await pc.setLocalDescription(offer);
   await db.ref('calls/'+activeRoom+'/'+callId+'/offer').set({type:offer.type,sdp:offer.sdp});
   db.ref('calls/'+activeRoom+'/'+callId+'/answer').on('value',async snap=>{
@@ -1281,8 +1389,9 @@ window.acceptCall=async function(){
   const notif=document.getElementById('incoming-notif');
   const roomId=notif.dataset.roomId,cid=notif.dataset.callId;
   notif.classList.remove('show');
+  hdMode=true;
   try{
-    localStream=await navigator.mediaDevices.getUserMedia(callType==='video'?{video:true,audio:true}:{audio:true,video:false});
+    localStream=await getMediaStream(callType);
   }catch(e){toast('❌ Camera/mic denied');return}
   await db.ref('calls/'+roomId+'/'+cid+'/status').set('accepted');
   showCallScreen(callType,'Connecting...');
@@ -1313,10 +1422,26 @@ function buildPC(){
   };
   pc.ontrack=e=>{
     const rv=document.getElementById('remote-video');
-    if(rv.srcObject!==e.streams[0]){rv.srcObject=e.streams[0];startCallTimer()}
+    if(rv.srcObject!==e.streams[0]){
+      rv.srcObject=e.streams[0];
+      startCallTimer();
+      // Apply bitrate caps once stream arrives
+      setTimeout(applyBitrate,500);
+      startQualityMonitor();
+    }
   };
   pc.onconnectionstatechange=()=>{
-    if(pc&&(pc.connectionState==='disconnected'||pc.connectionState==='failed')){toast('Call disconnected');endCall()}
+    const state=pc?.connectionState;
+    if(state==='connected'){showQualityBadge('🟢 Connected · '+(hdMode?'HD 720p':'SD 480p'))}
+    if(state==='disconnected'||state==='failed'){toast('Call disconnected');endCall()}
+  };
+  pc.oniceconnectionstatechange=()=>{
+    if(pc?.iceConnectionState==='checking'){
+      const dur=document.getElementById('call-overlay-dur');
+      const cst=document.getElementById('ca-status');
+      if(dur&&callSec===0)dur.textContent='Finding route...';
+      if(cst&&callSec===0)cst.textContent='Finding route...';
+    }
   };
 }
 
@@ -1325,6 +1450,9 @@ function showCallScreen(type,status){
   const va=document.getElementById('call-video-area');
   const aa=document.getElementById('call-audio-area');
   screen.classList.add('show');
+  // Reset HD button
+  document.getElementById('hd-label').textContent='HD';
+  document.getElementById('cc-hd').classList.remove('toggled');
   if(type==='video'){
     va.style.display='';aa.style.display='none';
     const lv=document.getElementById('local-video');
@@ -1357,6 +1485,7 @@ function startCallTimer(){
 
 window.endCall=function(){
   clearInterval(callTimer);
+  clearInterval(qualityMonitor);
   if(pc){pc.close();pc=null}
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
   if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null}
@@ -1364,8 +1493,8 @@ window.endCall=function(){
   if(rv)rv.srcObject=null;if(lv)lv.srcObject=null;
   if(fbMode&&callId&&activeRoom)db.ref('calls/'+activeRoom+'/'+callId+'/status').set('ended');
   document.getElementById('call-screen').classList.remove('show');
-  callId=null;callRole=null;callType=null;callPeer=null;micOn=true;camOn=true;spkOn=true;screenOn=false;
-  ['cc-mute','cc-cam','cc-spk','cc-screen'].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.remove('toggled')});
+  callId=null;callRole=null;callType=null;callPeer=null;micOn=true;camOn=true;spkOn=true;screenOn=false;callSec=0;
+  ['cc-mute','cc-cam','cc-spk','cc-screen','cc-hd'].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.remove('toggled')});
 };
 
 window.toggleMic=function(){
@@ -1378,11 +1507,22 @@ window.toggleCamera=function(){
   document.getElementById('cc-cam').classList.toggle('toggled',!camOn);
   document.querySelector('#cc-cam span').textContent=camOn?'Camera':'Cam off';
 };
-window.toggleSpeaker=function(){spkOn=!spkOn;document.getElementById('cc-spk').classList.toggle('toggled',!spkOn);toast(spkOn?'🔊 Speaker on':'🔇 Speaker off')};
+window.toggleSpeaker=function(){
+  spkOn=!spkOn;
+  document.getElementById('cc-spk').classList.toggle('toggled',!spkOn);
+  toast(spkOn?'🔊 Speaker on':'🔇 Speaker off');
+};
+window.toggleHD=function(){
+  hdMode=!hdMode;
+  applyBitrate();
+  document.getElementById('hd-label').textContent=hdMode?'HD':'SD';
+  document.getElementById('cc-hd').classList.toggle('toggled',!hdMode);
+  showQualityBadge(hdMode?'📹 HD — 1280×720 @ 30fps · 2.5 Mbps':'📹 SD — 640×480 @ 24fps · 600 Kbps');
+};
 window.toggleScreenShare=async function(){
   if(!screenOn){
     try{
-      screenStream=await navigator.mediaDevices.getDisplayMedia({video:true});
+      screenStream=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});
       const sender=pc?.getSenders().find(s=>s.track?.kind==='video');
       if(sender)sender.replaceTrack(screenStream.getVideoTracks()[0]);
       screenOn=true;document.getElementById('cc-screen').classList.add('toggled');
@@ -1398,8 +1538,9 @@ window.toggleScreenShare=async function(){
 };
 window.swapVideos=function(){
   const rv=document.getElementById('remote-video'),lv=document.getElementById('local-video');
-  const tmp=rv.style.cssText;rv.style.cssText=lv.style.cssText;lv.style.cssText=tmp;
-  [rv.style.position,lv.style.position]=[lv.style.position,rv.style.position];
+  const tmp={w:lv.style.width,h:lv.style.height,pos:lv.style.position,b:lv.style.bottom,r:lv.style.right};
+  lv.style.cssText='width:100%;height:100%;object-fit:cover;position:relative;bottom:auto;right:auto;border:none;border-radius:0';
+  rv.style.cssText=`position:absolute;bottom:16px;right:16px;width:130px;height:96px;border-radius:12px;object-fit:cover;border:2px solid rgba(255,255,255,.15);z-index:2;cursor:pointer`;
 };
 
 // ════════════════════════════════════════
@@ -1412,7 +1553,6 @@ window.openLb=function(src,title){
 };
 window.closeLb=function(){document.getElementById('lightbox').classList.remove('open')};
 
-// Close menus on outside click
 document.addEventListener('click',e=>{
   if(!e.target.closest('#ctx-menu'))closeCtx();
 });
